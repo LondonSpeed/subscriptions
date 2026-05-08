@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SubTracker" />
+  <meta name="theme-color" content="#0f1117" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>SubTracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #181c27;
+      --surface2: #1f2435;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.13);
+      --text: #f0f2f7;
+      --muted: #7a8196;
+      --accent: #5ee7a0;
+      --accent-dim: rgba(94,231,160,0.12);
+      --accent-dim2: rgba(94,231,160,0.22);
+      --danger: #ff6b6b;
+      --danger-dim: rgba(255,107,107,0.12);
+      --warn: #ffd166;
+      --warn-dim: rgba(255,209,102,0.12);
+      --info: #74b9ff;
+      --info-dim: rgba(116,185,255,0.12);
+      --radius: 14px;
+      --radius-sm: 8px;
+      --mono: 'DM Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    html { background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+    body {
+      min-height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 80px) env(safe-area-inset-left, 0);
+    }
+
+    /* Header */
+    .header {
+      padding: 20px 20px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-top { display: flex; align-items: center; justify-content: space-between; }
+    .app-name { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .app-name span { color: var(--accent); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 12px 20px 0;
+    }
+    .tab {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--sans);
+      color: var(--muted);
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Totals bar */
+    .totals {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      padding: 16px 20px;
+    }
+    .total-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .total-card .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+    .total-card .value { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--accent); }
+    .total-card .value.neutral { color: var(--text); }
+    .total-card .value.warn { color: var(--warn); }
+
+    /* Content */
+    .content { padding: 0 20px 20px; }
+
+    /* Sub cards */
+    .sub-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .sub-card:active { border-color: var(--border2); }
+
+    .sub-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+    }
+    .sub-icon {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      font-family: var(--sans);
+    }
+    .sub-info { flex: 1; min-width: 0; }
+    .sub-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+    .sub-amounts { text-align: right; flex-shrink: 0; }
+    .sub-total { font-size: 15px; font-weight: 700; font-family: var(--mono); }
+    .sub-my-share { font-size: 11px; color: var(--accent); font-family: var(--mono); }
+
+    /* Expanded section */
+    .sub-expanded {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      display: none;
+    }
+    .sub-expanded.open { display: block; }
+
+    /* People list inside card */
+    .people-list { margin-bottom: 10px; }
+    .person-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .person-row:last-child { border-bottom: none; }
+    .person-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .person-name { flex: 1; font-size: 13px; font-weight: 600; }
+    .person-share { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+    .person-paid-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .paid-amount { font-size: 12px; font-family: var(--mono); font-weight: 500; }
+    .paid-amount.full { color: var(--accent); }
+    .paid-amount.partial { color: var(--warn); }
+    .paid-amount.none { color: var(--danger); }
+    .pay-btn {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border2);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .pay-btn:active { background: var(--accent-dim2); }
+
+    /* Add person row */
+    .add-person-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .add-person-row input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 7px 10px;
+      outline: none;
+    }
+    .add-person-row input::placeholder { color: var(--muted); }
+    .add-person-row input:focus { border-color: var(--accent); }
+
+    .btn-sm {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-sm:active { opacity: 0.8; }
+    .btn-accent { background: var(--accent); color: #0f1117; }
+    .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border2); }
+    .btn-danger { background: var(--danger-dim); color: var(--danger); border: 1px solid transparent; }
+
+    .card-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+    .empty .big { font-size: 40px; margin-bottom: 12px; }
+    .empty p { font-size: 14px; line-height: 1.6; }
+
+    /* Add form */
+    .add-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .form-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .form-row.full { grid-template-columns: 1fr; }
+    label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; display: block; margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      padding: 9px 11px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+    select option { background: #1f2435; }
+    .form-people-preview { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .person-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--sans);
+    }
+    .person-chip .rm { cursor: pointer; opacity: 0.6; }
+    .btn-full {
+      width: 100%; padding: 12px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: var(--accent);
+      color: #0f1117;
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: opacity 0.15s;
+    }
+    .btn-full:active { opacity: 0.85; }
+
+    /* Payment log modal */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      display: flex; align-items: flex-end;
+      backdrop-filter: blur(4px);
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0));
+      max-height: 80dvh;
+      overflow-y: auto;
+    }
+    .modal-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 0 auto 16px; }
+    .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+    .modal-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .payment-log { margin-bottom: 16px; }
+    .payment-entry {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+    }
+    .payment-entry:last-child { border-bottom: none; }
+    .payment-date { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .payment-amt { font-size: 14px; font-weight: 600; font-family: var(--mono); color: var(--accent); flex: 1; }
+    .payment-note { font-size: 12px; color: var(--muted); }
+    .rm-payment { background: none; border: none; color: var(--danger); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+    .add-payment-row { display: flex; gap: 6px; }
+    .add-payment-row input { font-size: 13px; }
+
+    /* Owed summary tab */
+    .owed-section { margin-bottom: 20px; }
+    .owed-person-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .owed-person-card .avatar {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .owed-info { flex: 1; min-width: 0; }
+    .owed-name { font-size: 15px; font-weight: 700; }
+    .owed-subs { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .owed-amount-col { text-align: right; }
+    .owed-total { font-size: 17px; font-weight: 700; font-family: var(--mono); }
+    .owed-total.paid { color: var(--accent); }
+    .owed-total.partial { color: var(--warn); }
+    .owed-total.none { color: var(--danger); }
+    .owed-label { font-size: 11px; color: var(--muted); }
+
+    .section-label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+      color: var(--muted); margin-bottom: 8px; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="app-name">Sub<span>Tracker</span></div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('subs')">Subscriptions</button>
+    <button class="tab" onclick="switchTab('add')">+ Add</button>
+    <button class="tab" onclick="switchTab('owed')">Owed to me</button>
+  </div>
+</div>
+
+<!-- Totals -->
+<div class="totals" id="totals"></div>
+
+<!-- Content area -->
+<div class="content" id="content"></div>
+
+<!-- Payment modal -->
+<div class="overlay hidden" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div class="payment-log" id="payment-log"></div>
+    <div class="add-payment-row">
+      <input type="number" id="pay-amt" placeholder="Amount €" step="0.01" min="0" style="flex:1;" />
+      <input type="text" id="pay-note" placeholder="Note (optional)" style="flex:1.5;" />
+      <button class="btn-sm btn-accent" onclick="logPayment()">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────
+const COLORS = [
+  {bg:'#1a2e22', text:'#5ee7a0'},
+  {bg:'#1e2a3a', text:'#74b9ff'},
+  {bg:'#2e1f2e', text:'#d98aff'},
+  {bg:'#2e2518', text:'#ffd166'},
+  {bg:'#2e1e1e', text:'#ff6b6b'},
+  {bg:'#1e2b2b', text:'#55efc4'},
+  {bg:'#2a1f2e', text:'#fd79a8'},
+];
+
+const CAT_ICONS = {
+  Entertainment:'🎬', Work:'💼', Health:'❤️', News:'📰',
+  Music:'🎵', Cloud:'☁️', Gaming:'🎮', Other:'📦'
+};
+
+function personColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffffffff;
+  return COLORS[Math.abs(h) % COLORS.length];
+}
+function initials(name) {
+  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+let data = { subs: [] };
+try { data = JSON.parse(localStorage.getItem('subtracker_v3') || '{"subs":[]}'); } catch(e){}
+// ensure structure
+data.subs.forEach(s => {
+  if (!s.sharedWith) s.sharedWith = [];
+  s.sharedWith.forEach(p => { if (!p.payments) p.payments = []; });
+});
+
+function save() { localStorage.setItem('subtracker_v3', JSON.stringify(data)); }
+
+function toMonthly(price, cycle) {
+  if (cycle === 'yearly') return price / 12;
+  if (cycle === 'weekly') return price * 4.33;
+  return price;
+}
+function myShare(s) {
+  return toMonthly(s.price, s.cycle) / (s.sharedWith.length + 1);
+}
+function personShare(s) {
+  return toMonthly(s.price, s.cycle) / (s.sharedWith.length + 1);
+}
+function totalPaid(person) {
+  return (person.payments || []).reduce((a, p) => a + p.amount, 0);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────
+let currentTab = 'subs';
+let expandedCards = {};
+let formPeople = [];
+let modalCtx = null; // {subIdx, personIdx}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['subs','add','owed'][i] === tab);
+  });
+  renderAll();
+}
+
+// ── Render ────────────────────────────────────────────────────────────
+function renderAll() {
+  renderTotals();
+  const c = document.getElementById('content');
+  if (currentTab === 'subs') c.innerHTML = renderSubsTab();
+  else if (currentTab === 'add') c.innerHTML = renderAddTab();
+  else c.innerHTML = renderOwedTab();
+  attachEvents();
+}
+
+function renderTotals() {
+  const monthly = data.subs.reduce((s, x) => s + toMonthly(x.price, x.cycle), 0);
+  const mine = data.subs.reduce((s, x) => s + myShare(x), 0);
+  const totalOwed = allOwed().reduce((s, p) => s + Math.max(0, p.owes - p.paid), 0);
+  document.getElementById('totals').innerHTML = `
+    <div class="total-card">
+      <div class="label">My share</div>
+      <div class="value">€${mine.toFixed(2)}</div>
+    </div>
+    <div class="total-card">
+      <div class="label">Total/mo</div>
+      <div class="value neutral">€${monthly.toFixed(2)}</div>
+    </div>
+    <div class="total-card">
+      <div class="label">Owed to me</div>
+      <div class="value warn">€${totalOwed.toFixed(2)}</div>
+    </div>`;
+}
+
+function renderSubsTab() {
+  if (!data.subs.length) return `<div class="empty"><div class="big">📭</div><p>No subscriptions yet.<br>Tap "+ Add" to get started.</p></div>`;
+  return data.subs.map((s, idx) => {
+    const share = myShare(s);
+    const cycle = s.cycle === 'yearly' ? '/yr' : s.cycle === 'weekly' ? '/wk' : '/mo';
+    const icon = CAT_ICONS[s.category] || '📦';
+    const col = personColor(s.name);
+    const open = expandedCards[idx];
+    const peopleRows = s.sharedWith.map((p, pi) => {
+      const paid = totalPaid(p);
+      const owes = personShare(s);
+      const diff = paid - owes;
+      let cls = diff >= -0.01 ? 'full' : diff > -owes + 0.01 ? 'partial' : 'none';
+      let label = diff >= -0.01 ? `€${paid.toFixed(2)} ✓` : `€${paid.toFixed(2)} / €${owes.toFixed(2)}`;
+      const pc = personColor(p.name);
+      return `<div class="person-row">
+        <div class="person-avatar" style="background:${pc.bg};color:${pc.text}">${initials(p.name)}</div>
+        <div class="person-name">${p.name}</div>
+        <div class="person-paid-status">
+          <span class="paid-amount ${cls}">${label}</span>
+          <button class="pay-btn" onclick="openModal(${idx},${pi})" title="Log payment">+</button>
+          <button class="pay-btn" style="color:var(--danger)" onclick="removePerson(${idx},${pi})" title="Remove">×</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="sub-card" id="card-${idx}">
+      <div class="sub-card-header" onclick="toggleCard(${idx})">
+        <div class="sub-icon" style="background:${col.bg};color:${col.text}">${icon}</div>
+        <div class="sub-info">
+          <div class="sub-name">${s.name}</div>
+          <div class="sub-meta">€${s.price.toFixed(2)}${cycle} · ${s.sharedWith.length ? s.sharedWith.length + 1 + ' people' : 'just me'}</div>
+        </div>
+        <div class="sub-amounts">
+          <div class="sub-total">€${toMonthly(s.price, s.cycle).toFixed(2)}/mo</div>
+          <div class="sub-my-share">my share €${share.toFixed(2)}</div>
+        </div>
+      </div>
+      <div class="sub-expanded ${open ? 'open' : ''}" id="exp-${idx}">
+        ${s.sharedWith.length ? `<div class="people-list">${peopleRows}</div>` : ''}
+        <div class="add-person-row">
+          <input type="text" id="padd-${idx}" placeholder="Add person to share with…" />
+          <button class="btn-sm btn-accent" onclick="addPersonToSub(${idx})">Add</button>
+        </div>
+        <div class="card-actions">
+          <button class="btn-sm btn-ghost" onclick="deleteSub(${idx})">Delete subscription</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAddTab() {
+  const peopleChips = formPeople.map((p, i) => {
+    const col = personColor(p);
+    return `<span class="person-chip" style="background:${col.bg};color:${col.text}">${p} <span class="rm" onclick="rmFormPerson(${i})">×</span></span>`;
+  }).join('');
+  return `<div class="add-form">
+    <div class="form-title">New subscription</div>
+    <div class="form-row">
+      <div><label>Name</label><input id="f-name" type="text" placeholder="e.g. Spotify" /></div>
+      <div><label>Price (€)</label><input id="f-price" type="number" min="0" step="0.01" placeholder="9.99" /></div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>Billing</label>
+        <select id="f-cycle">
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </div>
+      <div>
+        <label>Category</label>
+        <select id="f-cat">
+          <option>Entertainment</option><option>Work</option><option>Health</option>
+          <option>News</option><option>Music</option><option>Cloud</option>
+          <option>Gaming</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <label style="margin-top:8px;">Share with (optional)</label>
+    <div class="add-person-row">
+      <input type="text" id="f-person" placeholder="Person's name" />
+      <button class="btn-sm btn-accent" onclick="addFormPerson()">Add</button>
+    </div>
+    <div class="form-people-preview">${peopleChips}</div>
+    <button class="btn-full" onclick="submitSub()">Add subscription</button>
+  </div>`;
+}
+
+function allOwed() {
+  const map = {};
+  data.subs.forEach(s => {
+    const share = personShare(s);
+    s.sharedWith.forEach(p => {
+      if (!map[p.name]) map[p.name] = {name: p.name, owes: 0, paid: 0, subs: []};
+      map[p.name].owes += share;
+      map[p.name].paid += totalPaid(p);
+      map[p.name].subs.push(s.name);
+    });
+  });
+  return Object.values(map);
+}
+
+function renderOwedTab() {
+  const people = allOwed();
+  if (!people.length) return `<div class="empty"><div class="big">🤝</div><p>No shared subscriptions yet.<br>Add people to your subs to track who owes you.</p></div>`;
+  const unsettled = people.filter(p => p.paid < p.owes - 0.01);
+  const settled = people.filter(p => p.paid >= p.owes - 0.01);
+  let html = '';
+  if (unsettled.length) {
+    html += `<div class="section-label">Outstanding</div>`;
+    html += unsettled.map(p => owedCard(p)).join('');
+  }
+  if (settled.length) {
+    html += `<div class="section-label" style="margin-top:16px;">Settled up ✓</div>`;
+    html += settled.map(p => owedCard(p)).join('');
+  }
+  return html;
+}
+
+function owedCard(p) {
+  const remaining = p.owes - p.paid;
+  const col = personColor(p.name);
+  let cls = remaining <= 0.01 ? 'paid' : p.paid > 0 ? 'partial' : 'none';
+  let amtText = remaining <= 0.01 ? '✓ All paid' : `€${remaining.toFixed(2)} left`;
+  return `<div class="owed-person-card">
+    <div class="avatar" style="background:${col.bg};color:${col.text}">${initials(p.name)}</div>
+    <div class="owed-info">
+      <div class="owed-name">${p.name}</div>
+      <div class="owed-subs">${p.subs.join(', ')}</div>
+    </div>
+    <div class="owed-amount-col">
+      <div class="owed-total ${cls}">${amtText}</div>
+      <div class="owed-label">owes €${p.owes.toFixed(2)}/mo</div>
+    </div>
+  </div>`;
+}
+
+// ── Events ────────────────────────────────────────────────────────────
+function attachEvents() {}
+
+function toggleCard(idx) {
+  expandedCards[idx] = !expandedCards[idx];
+  const el = document.getElementById('exp-' + idx);
+  if (el) el.classList.toggle('open', expandedCards[idx]);
+}
+
+function addPersonToSub(idx) {
+  const inp = document.getElementById('padd-' + idx);
+  const name = inp.value.trim();
+  if (!name) return;
+  if (!data.subs[idx].sharedWith.find(p => p.name === name)) {
+    data.subs[idx].sharedWith.push({name, payments: []});
+    save();
+  }
+  inp.value = '';
+  renderAll();
+}
+
+function removePerson(subIdx, pIdx) {
+  data.subs[subIdx].sharedWith.splice(pIdx, 1);
+  save(); renderAll();
+}
+
+function deleteSub(idx) {
+  if (!confirm('Delete this subscription?')) return;
+  data.subs.splice(idx, 1);
+  save(); renderAll();
+}
+
+function addFormPerson() {
+  const inp = document.getElementById('f-person');
+  const name = inp.value.trim();
+  if (!name || formPeople.includes(name)) { inp.value = ''; return; }
+  formPeople.push(name);
+  inp.value = '';
+  renderAll();
+}
+
+function rmFormPerson(i) {
+  formPeople.splice(i, 1);
+  renderAll();
+}
+
+function submitSub() {
+  const name = document.getElementById('f-name').value.trim();
+  const price = parseFloat(document.getElementById('f-price').value);
+  const cycle = document.getElementById('f-cycle').value;
+  const category = document.getElementById('f-cat').value;
+  if (!name || isNaN(price) || price < 0) { alert('Please enter a name and price.'); return; }
+  data.subs.push({
+    name, price, cycle, category,
+    sharedWith: formPeople.map(n => ({name: n, payments: []}))
+  });
+  formPeople = [];
+  save();
+  switchTab('subs');
+}
+
+// ── Payment modal ─────────────────────────────────────────────────────
+function openModal(subIdx, personIdx) {
+  modalCtx = {subIdx, personIdx};
+  const s = data.subs[subIdx];
+  const p = s.sharedWith[personIdx];
+  const share = personShare(s);
+  document.getElementById('modal-title').textContent = p.name;
+  document.getElementById('modal-sub').textContent = `${s.name} · owes €${share.toFixed(2)}/mo`;
+  renderPaymentLog();
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function renderPaymentLog() {
+  const {subIdx, personIdx} = modalCtx;
+  const p = data.subs[subIdx].sharedWith[personIdx];
+  const payments = p.payments || [];
+  if (!payments.length) {
+    document.getElementById('payment-log').innerHTML = `<p style="font-size:13px;color:var(--muted);padding:8px 0;">No payments logged yet.</p>`;
+    return;
+  }
+  document.getElementById('payment-log').innerHTML = payments.map((pay, i) => `
+    <div class="payment-entry">
+      <div>
+        <div class="payment-amt">€${pay.amount.toFixed(2)}</div>
+        ${pay.note ? `<div class="payment-note">${pay.note}</div>` : ''}
+        <div class="payment-date">${pay.date}</div>
+      </div>
+      <button class="rm-payment" onclick="removePayment(${i})">×</button>
+    </div>`).join('');
+}
+
+function logPayment() {
+  const amt = parseFloat(document.getElementById('pay-amt').value);
+  const note = document.getElementById('pay-note').value.trim();
+  if (isNaN(amt) || amt <= 0) return;
+  const {subIdx, personIdx} = modalCtx;
+  const p = data.subs[subIdx].sharedWith[personIdx];
+  if (!p.payments) p.payments = [];
+  const now = new Date();
+  p.payments.push({amount: amt, note, date: now.toLocaleDateString('fi-FI')});
+  document.getElementById('pay-amt').value = '';
+  document.getElementById('pay-note').value = '';
+  save();
+  renderPaymentLog();
+  renderAll();
+}
+
+function removePayment(i) {
+  const {subIdx, personIdx} = modalCtx;
+  data.subs[subIdx].sharedWith[personIdx].payments.splice(i, 1);
+  save();
+  renderPaymentLog();
+  renderAll();
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('overlay')) {
+    document.getElementById('overlay').classList.add('hidden');
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+renderAll();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
